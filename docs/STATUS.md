@@ -5,6 +5,16 @@ marked **Working** here. Update it with every milestone.
 
 Last updated: Milestone 1.7 (stock plug-ins built in: Red Clip, Console E, MS26, BreakBoss).
 
+## DAWBREAKER 500 RACK: the 500-series modules as a standalone app + AUv3 (2026-11-05, Tyrone)
+
+- Tyrone: "use the code for the 500 series style plugins and create an auv3 app that also has a standalone version that lets you import your own audio files and play them with input and output meter … using the code we already have with the animations".
+- New `Rack500/` (see `Rack500/README.md`): an eight-bay rack built from DAWBREAKER's own module DSP, parameter map, factory chains, faces (approved 500 faces and gear faces, with every animation), hardware controls and meter ballistics, copied unchanged by `Rack500/generate.py`. DAWBREAKER.swiftpm is untouched and stays the only original.
+- **Standalone:** import audio (any format AVAudioFile reads; copied into Documents/Audio, shown in Files), play / pause / stop / loop, waveform overview with tap-to-seek, BPM for synced modules. IN / OUT stereo LED ladders with peak hold and clip mark, OUT VU, input trim and output level. Racks save / open as `.rack500` files; the last rack and song come back on launch.
+- **AUv3** ("Danger Audio: 500 RACK", aufx / d5rk / Dngr): stereo or mono, the same rack screen, host tempo and transport for synced modules, full parameter tree (every knob, Dry/Wet and bypass per bay, input / output), render-time automation moves the knobs, factory chains as factory presets, host user presets and song state through `fullState`, latency reported.
+- Codemagic: new "500 RACK build check" workflow (unsigned, app + extension). TestFlight for the rack is not set up yet (it needs App Store Connect records for both bundle IDs).
+- **Not compiled here (no Xcode).** Run "500 RACK build check" on Codemagic; the debug build prints `500 RACK self-test` results at launch (addresses, rack files, every factory chain, every module rendering finite audio, the input trim reaching the output meter).
+- Manual checks on the iPad: import a song and play it; IN and OUT meters move and the clip mark latches; add PRESS, TAPE ECHO and REEL and see the GR needle, spools and reels move with the audio; Dry/Wet and IN change the sound without clicks; CHAINS › Vocals loads a chain; UNDO / REDO; in AUM or Logic, insert 500 RACK, automate a knob and watch it move, save the song and reopen it.
+
 ## Trackpad and mouse work like Logic Pro for iPad in every window (2026-11-05, Tyrone)
 
 - Tyrone pasted Logic Pro for iPad's trackpad list: click selects / deselects or plays keys and pads; Control-click or two-finger click / tap opens menus; drag and drop moves regions, draws automation and turns knobs and faders; two-finger scroll moves across the tracks area and timelines; pinch zooms horizontally, and Shift zooms both ways; Option-drag copies; Shift-click selects several; Command-swipe inverts the scroll axis. The rules are in one place now (`UI/Trackpad.swift`), and every window's recognizers use them: the Tracks area, automation lanes, piano roll, audio editor, mixer and rack.

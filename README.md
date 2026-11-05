@@ -29,6 +29,7 @@ DAWBREAKER.swiftpm/     the app (the only thing Swift Playgrounds opens)
 Design/Reference/       the 18 approved mockups from the handoff
 docs/HANDOFF_BRIEF.txt  the complete implementation brief, as text
 docs/STATUS.md          what works, what does not, the catalog matrix
+Rack500/                DAWBREAKER 500 RACK: the 500-series modules as a standalone app + AUv3
 docs/SIGNAL_PATH.md     tap points, dry/wet laws, threads
 ```
 

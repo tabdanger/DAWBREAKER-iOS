@@ -1,0 +1,110 @@
+# DAWBREAKER 500 RACK: the standalone app and the AUv3 effect it carries.
+#
+#   python3 Rack500/generate.py                       # copies the 500-series code in from DAWBREAKER.swiftpm
+#   xcodegen generate --spec Rack500/project.yml      # writes Rack500/DAWBREAKER500.xcodeproj
+#
+# Both targets compile the same sources: the reused DAWBREAKER files (build/Reused), the rack
+# (Shared), plus the app's player (App) or the extension's view controller (AUv3). The face
+# art is copied into both bundles, because an extension can only load images from its own.
+name: DAWBREAKER500
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "2"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # The reused palette code mentions UIApplication.shared (only when the palette is
+    # switched, which the rack never does), so the extension is not limited to extension APIs.
+    APPLICATION_EXTENSION_API_ONLY: NO
+targets:
+  DAWBREAKER500:
+    type: application
+    platform: iOS
+    sources:
+      - path: build/Reused
+      - path: Shared
+      - path: App
+      - path: build/FXFaces
+        buildPhase: resources
+      - path: build/Assets.xcassets
+        buildPhase: resources
+    dependencies:
+      - target: DAWBREAKER500AU
+        embed: true
+    info:
+      path: build/App-Info.plist
+      properties:
+        CFBundleDisplayName: 500 RACK
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationLandscapeLeft
+        UIBackgroundModes:
+          - audio
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+    settings:
+      base:
+        PRODUCT_NAME: DAWBREAKER500
+        PRODUCT_BUNDLE_IDENTIFIER: com.tabdnger.dawbreaker500
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  DAWBREAKER500AU:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: build/Reused
+      - path: Shared
+      - path: AUv3
+      - path: build/FXFaces
+        buildPhase: resources
+    info:
+      path: build/AUv3-Info.plist
+      properties:
+        CFBundleDisplayName: 500 RACK
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.AudioUnit-UI
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).AudioUnitViewController
+          NSExtensionAttributes:
+            AudioComponents:
+              - name: "Danger Audio: 500 RACK"
+                description: "DAWBREAKER 500-series rack: eight modules, in/out meters"
+                manufacturer: Dngr
+                type: aufx
+                subtype: d5rk
+                version: 65536
+                sandboxSafe: true
+                tags:
+                  - Effects
+    settings:
+      base:
+        PRODUCT_NAME: DAWBREAKER500AU
+        PRODUCT_BUNDLE_IDENTIFIER: com.tabdnger.dawbreaker500.rack
+
+schemes:
+  DAWBREAKER500:
+    build:
+      targets:
+        DAWBREAKER500: all
+        DAWBREAKER500AU: all
+    run:
+      config: Debug
+    archive:
+      config: Release

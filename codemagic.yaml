@@ -4,6 +4,7 @@
 #   DAWBREAKER TestFlight    builds, signs with the App Store Connect key, uploads to TestFlight,
 #                            waits for Apple to process it and hands it to the internal testers
 #   DAWBREAKER check         tests the API key and App Store Connect, lists the latest builds
+#   500 RACK build check     compiles DAWBREAKER 500 RACK (standalone app + AUv3, Rack500/), unsigned
 #
 # Start any of them by hand: Codemagic › DAWBREAKER › Start new build › pick the branch › workflow.
 #
@@ -42,6 +43,36 @@ workflows:
           grep -q "BUILD SUCCEEDED" "$CM_BUILD_DIR/build-release.log"
     artifacts:
       - build-release.log
+
+  rack500-build-check:
+    name: 500 RACK build check
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Show Xcode
+        script: xcodebuild -version
+      - name: Generate the 500 RACK project from DAWBREAKER.swiftpm
+        script: |
+          set -e
+          command -v xcodegen > /dev/null || brew install xcodegen
+          python3 Rack500/generate.py
+          xcodegen generate --spec Rack500/project.yml
+      - name: Build 500 RACK for iPad (app + AUv3, Release, unsigned)
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project Rack500/DAWBREAKER500.xcodeproj \
+            -scheme DAWBREAKER500 \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath "$CM_BUILD_DIR/dd-rack500" \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee "$CM_BUILD_DIR/build-rack500.log" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" "$CM_BUILD_DIR/build-rack500.log"
+    artifacts:
+      - build-rack500.log
 
   dawbreaker-testflight:
     name: DAWBREAKER TestFlight
