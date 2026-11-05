@@ -137,15 +137,22 @@ struct KeyHost: UIViewRepresentable {
 
         /// One key press can arrive up to three ways (UIKit key command, the raw press, and the
         /// GameController keyboard). The first one wins; the same shortcut from a different
-        /// path within 150 ms is the same press and is dropped, so X never opens-then-closes.
+        /// path within `echoWindow` is the same press and is dropped, so X never opens-then-closes.
         /// Repeats from the same path (holding an arrow key) still go through.
+        ///
+        /// The window was 150 ms, but opening the Mixer lays out every strip before the main
+        /// thread gets to the second path's copy of the press, so on the iPad that copy landed
+        /// later than 150 ms and closed the Mixer again (Tyrone, 2026-11-05). The GameController
+        /// path now stamps the press when the key goes down, not when the main thread gets to
+        /// it, and the window is 600 ms: nobody means to open and close a window that fast.
         enum Source { case keyCommand, press, gameController }
+        static let echoWindow: TimeInterval = 0.6
         private var last: (name: String, source: Source, time: TimeInterval)?
-        private func fireOnce(_ s: Shortcut, source: Source) {
-            let now = ProcessInfo.processInfo.systemUptime
-            if let last, last.name == s.name, last.source != source, now - last.time < 0.15 { return }
-            last = (s.name, source, now)
-            perform?(s)
+        private func fireOnce(_ s: Shortcut, source: Source, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+            if !KeyHost.isEcho(last: last, name: s.name, source: source, time: time) {
+                last = (s.name, source, time)
+                perform?(s)
+            }
         }
 
         // MARK: Keyboard on every screen (GameController)
@@ -182,14 +189,15 @@ struct KeyHost: UIViewRepresentable {
                     return
                 }
                 guard pressed else { return }
+                let downAt = ProcessInfo.processInfo.systemUptime
                 DispatchQueue.main.async {
                     if self.session?.cmdHeld == true { self.session?.keyPressedWithCmd() }
-                    self.handleGameControllerKey(keyboard, keyCode)
+                    self.handleGameControllerKey(keyboard, keyCode, at: downAt)
                 }
             }
         }
 
-        private func handleGameControllerKey(_ keyboard: GCKeyboardInput, _ keyCode: GCKeyCode) {
+        private func handleGameControllerKey(_ keyboard: GCKeyboardInput, _ keyCode: GCKeyCode, at downAt: TimeInterval) {
             if let first = window?.firstResponderView,
                first is UITextField || first is UITextView { return }
             guard let input = KeyHost.gcInput[Int(keyCode.rawValue)] else { return }
@@ -204,7 +212,7 @@ struct KeyHost: UIViewRepresentable {
             }) else { return }
             if typingActive && s.isPlainLetter && !KeyHost.transportNames.contains(s.name) { return }   // piano keys now (P stays the Play Surface key)
             if suspendAll && !KeyHost.transportNames.contains(s.name) { return }
-            fireOnce(s, source: .gameController)
+            fireOnce(s, source: .gameController, at: downAt)
         }
 
         // MARK: Musical typing
@@ -291,6 +299,14 @@ struct KeyHost: UIViewRepresentable {
     /// Space, Return, R (record, with its count-in) and P (the Play Surface itself, so P always
     /// opens AND closes it). R is not a typing note, so it is free to stay the Record key.
     static let transportNames: Set<String> = ["Play / Stop", "Go to Beginning", "Record", "Play Surfaces (Keyboard)"]
+
+    /// True when a shortcut is the same key press already handled through another path
+    /// (see `HostView.fireOnce`). Either order counts, so a late copy stamped earlier is caught.
+    static func isEcho(last: (name: String, source: HostView.Source, time: TimeInterval)?, name: String,
+                       source: HostView.Source, time: TimeInterval) -> Bool {
+        guard let last, last.name == name, last.source != source else { return false }
+        return abs(time - last.time) < HostView.echoWindow
+    }
 
     /// HID usage → the same input string the shortcut table uses (letters lower-case).
     static let gcInput: [Int: String] = {

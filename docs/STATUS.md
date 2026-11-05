@@ -5,13 +5,14 @@ marked **Working** here. Update it with every milestone.
 
 Last updated: Milestone 1.7 (stock plug-ins built in: Red Clip, Console E, MS26, BreakBoss).
 
-## MIDI clips open the Piano Roll from the mixer and fader window; Alternate bottom bar order (2026-11-05, Tyrone)
+## MIDI clips open the Piano Roll from the mixer and fader window; Alternate bottom bar order; X opens the Mixer once (2026-11-05, Tyrone)
 
 - **Tap a MIDI clip in the mixer** (the clip preview on Classic and Alternate strips) and it opens in the Piano Roll. Before, it opened whichever MIDI editor the track last showed (the Step Sequencer, if that was it), and a full-screen Mixer kept the Editors window hidden. Now one call (`Session.openClipInEditor`, `Model/SelectionLinks.swift`) picks the clip and its track, switches MIDI tracks to the Piano Roll, takes a full-screen Mixer or Plug-ins window out of full screen, and opens the Editors window. Audio clips still open in the audio editor.
 - **Tap the clip box in the Fader window** (the moving waveform / notes above the fader) and it does the same for the clip it shows: the picked clip, else the one under the playhead, else the next one.
 - **Alternate theme bottom bar:** the left keys are now Library, Inspector, Fader (they were Fader, Library, Inspector). Play Surfaces and the middle Editors / Plug-ins / Mixer keys are unchanged.
+- **X opens the Mixer and keeps it open.** One key press reaches the app up to three ways (UIKit key command, raw press, GameController keyboard), and the copies within 150 ms were dropped as one press. Opening the Mixer lays out every strip first, so on the iPad the second copy arrived later than that and closed it again. The GameController copy is now stamped when the key goes down, and copies within 600 ms count as the same press (`KeyHost.isEcho`, `UI/KeyHost.swift`). The same fix covers the other window keys (E, B, Y, I …). Self-test R X MIXER.
 - Self-test R CLIP TAP covers the clip tap. It was not compiled here (no Xcode).
-- Manual checks on the iPad: with the Step Sequencer showing on a MIDI track, open the Mixer, tap that track's clip preview: the Piano Roll should open with the clip. Do it again with the Mixer full screen, and from the Fader window's clip box. In the Alternate theme, the bottom-left keys should read Library, Inspector, Fader.
+- Manual checks on the iPad: with the Step Sequencer showing on a MIDI track, open the Mixer, tap that track's clip preview: the Piano Roll should open with the clip. Do it again with the Mixer full screen, and from the Fader window's clip box. In the Alternate theme, the bottom-left keys should read Library, Inspector, Fader. With a hardware keyboard, press X: the Mixer should open and stay open; X again closes it.
 
 ## Trackpad and mouse work like Logic Pro for iPad in every window (2026-11-05, Tyrone)
 

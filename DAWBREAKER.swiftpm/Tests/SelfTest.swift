@@ -1543,6 +1543,15 @@ enum SelfTest {
         check(s.fullScreenDock == nil, "R GRABBER: closing the full-screen window must bring the layout back")
         s.maximizedDock = nil; s.editorOpen = false; s.pluginAreaOpen = false
 
+        // X opens the Mixer once: the same press arriving late through a second keyboard path
+        // (after the Mixer has laid out) is dropped; a new press from the same path still works.
+        check(KeyHost.isEcho(last: ("Mixer", .keyCommand, 10), name: "Mixer", source: .gameController, time: 10.4)
+              && KeyHost.isEcho(last: ("Mixer", .keyCommand, 10.4), name: "Mixer", source: .gameController, time: 10)
+              && !KeyHost.isEcho(last: ("Mixer", .keyCommand, 10), name: "Mixer", source: .keyCommand, time: 10.4)
+              && !KeyHost.isEcho(last: ("Mixer", .keyCommand, 10), name: "Mixer", source: .gameController, time: 11)
+              && !KeyHost.isEcho(last: ("Editor", .keyCommand, 10), name: "Mixer", source: .gameController, time: 10.1),
+              "R X MIXER: one X press must open the Mixer once, even when its second copy arrives late")
+
         // A MIDI clip tapped in the mixer or fader window opens in the Piano Roll, even with the
         // Step Sequencer last shown and the Mixer full screen (Tyrone, 2026-11-05).
         do {
