@@ -136,12 +136,25 @@ struct DockScopeView: View {
                 context.stroke(box, with: .color(edge), lineWidth: 1)
             }
             .frame(width: width, height: height)
+            // Tap: open the clip shown (the picked one, else the one under the playhead, else
+            // the nearest ahead) in its editor; a MIDI clip opens in the Piano Roll.
+            .contentShape(Rectangle())
+            .onTapGesture {
+                let ahead = sources.filter { $0.region.endBeats > beat }.min { $0.region.startBeats < $1.region.startBeats }
+                guard let s = (session.selectedRegionID != nil ? sources.first : nil)
+                        ?? sources.first(where: { beat >= $0.region.startBeats && beat < $0.region.endBeats })
+                        ?? ahead ?? sources.last else { return }
+                session.openClipInEditor(trackID: s.track.id, regionID: s.region.id)
+            }
             Text(label).font(.system(size: 7, weight: .bold)).foregroundStyle(Hardware.textSecondary)
                 .lineLimit(1).frame(width: width, height: 9)
         }
         .accessibilityElement()
         .accessibilityLabel("Clip waveform")
         .accessibilityValue(label)
+        .accessibilityHint("Tap to open the clip in its editor.")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if let s = sources.first { session.openClipInEditor(trackID: s.track.id, regionID: s.region.id) } }
     }
 }
 

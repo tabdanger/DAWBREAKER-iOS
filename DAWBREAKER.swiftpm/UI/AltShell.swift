@@ -506,9 +506,10 @@ struct AltViewBar: View {
     var body: some View {
         ZStack {
             HStack(spacing: 8) {
-                key("slider.vertical.3", lit: session.faderDockOpen, name: "Fader", tile: false) { session.faderDockOpen.toggle() }
+                // Library, Inspector, Fader, left to right (Tyrone, 2026-11-05).
                 key("folder", lit: session.browserVisible, name: "Browser", tile: false) { session.toggleBrowser() }
                 key("info.circle", lit: session.inspectorVisible, name: "Inspector", tile: false) { session.toggleInspector() }
+                key("slider.vertical.3", lit: session.faderDockOpen, name: "Fader", tile: false) { session.faderDockOpen.toggle() }
                 Spacer()
                 key("square.grid.2x2", lit: session.playSurfaceOpen, name: "Play Surfaces", tile: false) { session.togglePlaySurface() }
             }

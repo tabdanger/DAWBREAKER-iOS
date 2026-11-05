@@ -297,8 +297,7 @@ struct ClipTile: View {
         let region = track.flatMap { t in t.region(session.selectedRegionID ?? UUID()) ?? t.sortedRegions.last }
         Button {
             guard let t = track, let r = region else { return }
-            session.select(t.id); session.selectedRegionID = r.id
-            session.editorOpen = true
+            session.openClipInEditor(trackID: t.id, regionID: r.id)
         } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: 2).fill(Color.black.opacity(0.88))

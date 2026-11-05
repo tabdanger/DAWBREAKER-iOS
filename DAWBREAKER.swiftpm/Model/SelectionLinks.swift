@@ -37,6 +37,18 @@ extension Session {
         return selectedChannelID
     }
 
+    /// A clip tapped in the mixer or the fader window: pick it and show it in its editor. A MIDI
+    /// clip always opens in the Piano Roll (not the Step Sequencer), and a full-screen Mixer or
+    /// Plug-ins window steps back so the Editors window can show (Tyrone, 2026-11-05).
+    func openClipInEditor(trackID: UUID, regionID: UUID) {
+        guard let t = project.track(trackID), t.region(regionID) != nil else { return }
+        select(trackID)
+        selectedRegionID = regionID
+        if t.kind == .midi { stepSequencerTracks.remove(trackID) }
+        if let d = maximizedDock, d != .editor { maximizedDock = nil }
+        editorOpen = true
+    }
+
     // MARK: Editors and plug-in window follow the selected track
 
     /// A region picked on another track would keep the Editors pane on that track

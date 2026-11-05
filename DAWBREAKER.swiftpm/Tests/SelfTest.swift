@@ -1543,6 +1543,27 @@ enum SelfTest {
         check(s.fullScreenDock == nil, "R GRABBER: closing the full-screen window must bring the layout back")
         s.maximizedDock = nil; s.editorOpen = false; s.pluginAreaOpen = false
 
+        // A MIDI clip tapped in the mixer or fader window opens in the Piano Roll, even with the
+        // Step Sequencer last shown and the Mixer full screen (Tyrone, 2026-11-05).
+        do {
+            s.addTrack(kind: .midi)
+            let mt = s.project.tracks[s.project.tracks.count - 1].id
+            s.addMidiRegion(trackID: mt, atBeat: 0)
+            if let rid = s.project.track(mt)?.regions.first?.id {
+                s.select(nil); s.selectedRegionID = nil
+                s.stepSequencerTracks.insert(mt)
+                s.mixerPaneOpen = true; s.toggleMaximize(.mixer)
+                s.openClipInEditor(trackID: mt, regionID: rid)
+                check(s.editorOpen && s.editorTrackID == mt && s.selectedRegionID == rid && !s.stepSequencerTracks.contains(mt)
+                      && s.fullScreenDock == nil && s.mixerPaneOpen,
+                      "R CLIP TAP: a MIDI clip tapped in the mixer / fader window must open in the Piano Roll beside the mixer")
+            } else {
+                check(false, "R CLIP TAP: the test MIDI clip must be made")
+            }
+            s.maximizedDock = nil; s.editorOpen = false; s.mixerPaneOpen = false; s.selectedRegionID = nil
+            s.removeTrack(mt)
+        }
+
         // Tempo: TAP averages the taps (a 2 s pause restarts); limits 20–400.
         let tempoBefore = s.project.tempo
         _ = s.tapTempo(at: 100); _ = s.tapTempo(at: 100.5); _ = s.tapTempo(at: 101.0); let tapped = s.tapTempo(at: 101.5)
