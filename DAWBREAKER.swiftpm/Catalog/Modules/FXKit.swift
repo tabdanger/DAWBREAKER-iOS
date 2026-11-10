@@ -266,17 +266,26 @@ struct TriodeStage {
     var dc = DCBlocker()
     var bias: Float = 0
     var gain: Float = 10
+    /// `Tube.triode(bias)`, followed along its slope as the bias walks (a few 1e-5 a sample)
+    /// and taken exactly every 64 samples: within about 1e-7 of computing it each sample, at
+    /// one exp in 64 instead of one a sample. The bias never goes above 0, where the slope of
+    /// 1.4·(e^(b/1.4) − 1) is triode(b)/1.4 + 1.
+    private var biasCurve: Float = 0
+    private var exactIn = 0
     mutating func set(gain g: Float, couplingHz: Double, millerHz: Double, sampleRate: Double) {
         gain = g
         hp.setLowpass(frequency: couplingHz, sampleRate: sampleRate)
         lp.setLowpass(frequency: millerHz, sampleRate: sampleRate)
     }
-    mutating func reset() { hp.reset(); lp.reset(); dc.reset(); bias = 0 }
+    mutating func reset() { hp.reset(); lp.reset(); dc.reset(); bias = 0; biasCurve = 0; exactIn = 0 }
     @inline(__always) mutating func process(_ x: Float) -> Float {
         let v = hp.highpass(x) * gain
         // Grid current charges the coupling cap on loud peaks: the bias walks negative.
+        let was = bias
         if v + bias > 0.6 { bias -= 0.00004 * (v + bias - 0.6) } else { bias *= 0.99995 }
-        let y = Tube.triode(v + bias) - Tube.triode(bias)
+        if exactIn > 0 { exactIn -= 1; biasCurve += (biasCurve * (1 / 1.4) + 1) * (bias - was) }
+        else { exactIn = 63; biasCurve = Tube.triode(bias) }
+        let y = Tube.triode(v + bias) - biasCurve
         return dc.process(lp.process(y))
     }
 }

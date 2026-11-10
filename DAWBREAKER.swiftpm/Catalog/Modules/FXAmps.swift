@@ -51,17 +51,20 @@ struct TubeAmpCore {
     mutating func set(_ v: AmpVoice, gain: Float, bass: Float, mid: Float, treble: Float, presenceKnob: Float, master: Float, sampleRate base: Double) {
         let fs = base * 2
         stages = v.stages
-        inHP.set(.highpass, frequency: v.inputHPHz, q: 0.707, sampleRate: fs)
+        // The linear filters before the first tube and after the power stage run at the base
+        // rate (`pre`, `post`); the tubes, the stack and the transformer's top end at 2x (`run`:
+        // its low-pass near the base rate's top would lose up to 7 dB above 16 kHz at 1x).
+        inHP.set(.highpass, frequency: v.inputHPHz, q: 0.707, sampleRate: base)
         // Bright cap: full lift at GAIN 0, none at full.
-        bright.set(.highShelf, frequency: 2200, q: 0.6, gainDB: v.brightDB * Double(1 - gain), sampleRate: fs)
+        bright.set(.highShelf, frequency: 2200, q: 0.6, gainDB: v.brightDB * Double(1 - gain), sampleRate: base)
         s1.set(gain: v.stageGain.0, couplingHz: v.couplingHz.0, millerHz: v.millerHz.0, sampleRate: fs)
         s2.set(gain: v.stageGain.1, couplingHz: v.couplingHz.1, millerHz: v.millerHz.1, sampleRate: fs)
         s3.set(gain: v.stageGain.2, couplingHz: v.couplingHz.2, millerHz: v.millerHz.2, sampleRate: fs)
         s4.set(gain: v.stageGain.3, couplingHz: v.couplingHz.3, millerHz: v.millerHz.3, sampleRate: fs)
         stack.set(v.stack, bass: Double(bass), mid: Double(mid), treble: Double(treble), sampleRate: fs)
-        presence.set(.highShelf, frequency: v.presenceHz, q: 0.7, gainDB: Double(presenceKnob) * 10 - 3, sampleRate: fs)
-        resonance.set(.lowShelf, frequency: 110, q: 0.8, gainDB: v.resonanceDB, sampleRate: fs)
-        xHP.set(.highpass, frequency: v.transformerLowHz, q: 0.6, sampleRate: fs)
+        presence.set(.highShelf, frequency: v.presenceHz, q: 0.7, gainDB: Double(presenceKnob) * 10 - 3, sampleRate: base)
+        resonance.set(.lowShelf, frequency: 110, q: 0.8, gainDB: v.resonanceDB, sampleRate: base)
+        xHP.set(.highpass, frequency: v.transformerLowHz, q: 0.6, sampleRate: base)
         xLP.set(.lowpass, frequency: v.transformerHighHz, q: 0.6, sampleRate: fs)
         // Audio-taper GAIN: most of the action in the top half, like the pot.
         gainPot = powf(max(gain, 0), 2.0) * 0.98 + 0.02
@@ -72,10 +75,15 @@ struct TubeAmpCore {
         sagRelease = Float(1 - exp(-1 / (0.18 * fs)))
     }
 
-    /// One 2x-rate sample through the amp.
+    /// Base rate, before the 2x path: the input high-pass and the bright cap.
+    @inline(__always) mutating func pre(_ x: Float) -> Float { bright.process(inHP.process(x)) }
+    /// Base rate, after it: presence, resonance and the transformer's low end (linear, so
+    /// their order against the 2x low-pass does not matter).
+    @inline(__always) mutating func post(_ y: Float) -> Float { xHP.process(resonance.process(presence.process(y))) }
+
+    /// One 2x-rate sample through the tubes, the stack and the transformer's low-pass.
     @inline(__always) mutating func run(_ x: Float) -> Float {
-        var v = bright.process(inHP.process(x))
-        v = s1.process(v)
+        var v = s1.process(x)
         v *= gainPot
         if stages > 1 { v = s2.process(v) }
         if stages > 2 { v = s3.process(v) }
@@ -87,8 +95,7 @@ struct TubeAmpCore {
         var y = Tube.pushPull(v * drive)
         let load = abs(y)
         sagEnv += (load - sagEnv) * (load > sagEnv ? sagAttack : sagRelease)
-        y = resonance.process(presence.process(y))
-        return xLP.process(xHP.process(y))
+        return xLP.process(y)
     }
 }
 
@@ -100,11 +107,17 @@ final class TubeAmpChannel {
 
     /// Both channels at 2x, in place, in one loop (each core a local for the block).
     static func process(_ l: TubeAmpChannel, _ xl: UnsafeMutablePointer<Float>, _ r: TubeAmpChannel, _ xr: UnsafeMutablePointer<Float>, count: Int) {
+        var a = l.core, b = r.core
+        for i in 0..<count { xl[i] = a.pre(xl[i]); xr[i] = b.pre(xr[i]) }
+        l.core = a; r.core = b
         Oversampler2x.oversampled(l.os, xl, r.os, xr, count) { wl, wr, n in
             var a = l.core, b = r.core
             for i in 0..<n { wl[i] = a.run(wl[i]); wr[i] = b.run(wr[i]) }
             l.core = a; r.core = b
         }
+        a = l.core; b = r.core
+        for i in 0..<count { xl[i] = a.post(xl[i]); xr[i] = b.post(xr[i]) }
+        l.core = a; r.core = b
     }
 }
 
