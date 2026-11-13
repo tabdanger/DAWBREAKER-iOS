@@ -55,7 +55,9 @@ grep -q "MIDIFilesPage()" "$app/UI/EffectBrowserView.swift" || fail "Library ›
 grep -q 'case .midiFile(let url):' "$app/Model/LibrarySearch.swift" || fail "Library › MIDI Files items don't drag"
 for c in importTempo matchProject; do grep -q "row(.$c" "$app/UI/MIDIFileDropChoiceView.swift" || fail "the pop-up lost $c"; done
 [ "$(grep -cF 'edit("Import \(choice.name)")' "$app/Model/Session+MIDIFileDrop.swift")" -eq 1 ] && [ "$(grep -c 'edit(' "$app/Model/Session+MIDIFileDrop.swift")" -eq 1 ] || fail "placing a MIDI file is not exactly one edit (one undo step)"
-grep -q "InstrumentSlot(source: .internalModule(typeID: MS26Stock.descriptor.typeID))" "$app/Model/Session+MIDIFileDrop.swift" || fail "new tracks from a MIDI file don't fall back to MS26"
+grep -q "equipNewInstrumentTrack(&t)" "$app/Model/Session+MIDIFileDrop.swift" || fail "new tracks from a MIDI file don't get the default instrument (MS26)"
+grep -q "static let defaultInstrument = PluginSource.internalModule(typeID: MS26Stock.descriptor.typeID)" "$app/Model/Session+Tracks.swift" || fail "MS26 is no longer the default instrument for new tracks"
+for f in Session+Tracks Session+Regions AudioExtraction AudioTakesChords; do grep -q "equipNewInstrumentTrack(&" "$app/Model/$f.swift" || fail "Model/$f.swift makes instrument tracks without the default instrument"; done
 grep -q "case .midiFile:" "$app/Model/HeaderDrop.swift" || fail "header drops of Library MIDI files are not handled"
 grep -q "midiFileDropRegressions(check)" "$app/Tests/SelfTest.swift" || fail "R MIDI FILE DROP is not in the self-test"
 [ $bad -eq 0 ] && echo "midi file sources: ok"

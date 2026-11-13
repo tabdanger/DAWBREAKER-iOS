@@ -59,6 +59,8 @@ import Foundation
         let oneURL = folder.appendingPathComponent("Hook.mid")
         try? Data(one).write(to: oneURL)
         let lane = s.addTrack(kind: .midi)
+        check(s.project.track(lane)?.instrument?.source == Session.defaultInstrument && Session.defaultInstrument == .internalModule(typeID: MS26Stock.descriptor.typeID),
+              "R MIDI FILE DROP: every new software instrument track starts with MS26 when no default patch is set")
         let count = s.project.tracks.count
         s.dropFiles([oneURL], onTrack: lane, atBeat: 4, point: .zero, place: .lane)
         check(s.midiFileDropChoice?.shows(on: .lane, track: lane) == true, "R MIDI FILE DROP: a lane drop shows the choice on that lane")

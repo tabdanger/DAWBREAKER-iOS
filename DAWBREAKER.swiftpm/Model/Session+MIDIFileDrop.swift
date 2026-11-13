@@ -171,12 +171,10 @@ extension Session {
         let onto = regions.count == 1 ? midiDropTrack(choice.trackID)?.id : nil
         var newTracks: [Track] = []
         if onto == nil {
-            let patch = defaultPatch(for: .midi)
             for (i, (clip, region)) in zip(plan.clips, regions).enumerated() {
                 var t = Track(name: clip.name.uppercased(), kind: .midi)
                 t.color = regions.count == 1 ? .green : TrackColor.allCases[(project.tracks.count + i) % TrackColor.allCases.count]
-                // Your default instrument patch, else MS26 (the built-in synth), so the file plays at once.
-                if let patch { patch.apply(to: &t) } else { t.instrument = InstrumentSlot(source: .internalModule(typeID: MS26Stock.descriptor.typeID)) }
+                equipNewInstrumentTrack(&t)      // the default instrument patch, else MS26: the file plays at once
                 t.regions = [region]
                 newTracks.append(t)
             }
