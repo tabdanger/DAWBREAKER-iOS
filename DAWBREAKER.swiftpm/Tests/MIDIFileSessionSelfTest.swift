@@ -36,6 +36,8 @@ import Foundation
         check(placed.count == 2 && s.project.tracks.count == tracksBefore + 2 && made.map { $0.name } == ["BASS", "KEYS"]
               && made.allSatisfy { $0.kind == .midi && $0.regions.count == 1 && $0.regions[0].startBeats == 8 && !$0.regions[0].notes.isEmpty },
               "R MIDI FILE DROP: a two-part file makes two instrument tracks named from the file, clips at the drop beat")
+        check(made.allSatisfy { $0.instrument?.source == .internalModule(typeID: MS26Stock.descriptor.typeID) },
+              "R MIDI FILE DROP: with no default instrument patch, new tracks play MS26")
         s.undo()
         check(s.project.tempo == 92 && s.project.timeSignature.beatsPerBar == 4 && s.project.tracks.count == tracksBefore,
               "R MIDI FILE DROP: one undo takes back tempo, time signature, tracks and clips together")

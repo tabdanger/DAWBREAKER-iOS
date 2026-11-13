@@ -18,6 +18,7 @@ import Foundation
 //                                               sequencer lane, a new instrument track.
 //   several parts                               one new instrument track per part, named from
 //                                               the file's track names, every clip at the drop beat.
+// New tracks get the default instrument patch (Set as Default for New) when one is set, else MS26.
 // Tempo, time signature, tracks and clips are ONE undo step; it all saves with the song.
 // Audio files dropped from outside take the same way in and land like Library sounds
 // (`Session.dropFiles`, the arrangement's file drops).
@@ -174,7 +175,8 @@ extension Session {
             for (i, (clip, region)) in zip(plan.clips, regions).enumerated() {
                 var t = Track(name: clip.name.uppercased(), kind: .midi)
                 t.color = regions.count == 1 ? .green : TrackColor.allCases[(project.tracks.count + i) % TrackColor.allCases.count]
-                patch?.apply(to: &t)
+                // Your default instrument patch, else MS26 (the built-in synth), so the file plays at once.
+                if let patch { patch.apply(to: &t) } else { t.instrument = InstrumentSlot(source: .internalModule(typeID: MS26Stock.descriptor.typeID)) }
                 t.regions = [region]
                 newTracks.append(t)
             }
@@ -191,7 +193,6 @@ extension Session {
         var said = regions.count == 1 ? "\(choice.name.uppercased()) PLACED" : "\(choice.name.uppercased()): \(regions.count) TRACKS PLACED"
         if let t = plan.tempo { said += " · \(MIDIFileImport.bpmText(t)) BPM" }
         if let b = plan.beatsPerBar { said += " · \(b)/4" }
-        if !made.isEmpty, made.allSatisfy({ $0.instrument == nil }) { said += " · PICK AN INSTRUMENT" }
         flash(([said] + plan.notes).joined(separator: " · "))
         return regions.map(\.id)
     }
