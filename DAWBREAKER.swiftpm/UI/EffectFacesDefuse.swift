@@ -139,7 +139,14 @@ private struct DefuseScreen: View {
                             ctx.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
                         }
                         // FOCUS edges (drag them) with the weights written beside them.
-                        let edges: [(id: String, x: CGFloat, weight: Double, leading: Bool)] = [("defuse.low", xLo, lowWeight, true), ("defuse.high", xHi, highWeight, false)]
+                        // The frequency controls can cross. Keep each edge's label and drag ID
+                        // on that control's frequency; weights still follow the lower / upper
+                        // ends of the range, exactly as Defuse.focusWeight applies them.
+                        let crossed = low > high
+                        let edges: [(id: String, x: CGFloat, weight: Double, leading: Bool)] = [
+                            (crossed ? "defuse.high" : "defuse.low", xLo, lowWeight, true),
+                            (crossed ? "defuse.low" : "defuse.high", xHi, highWeight, false)
+                        ]
                         for (id, x, weight, leading) in edges {
                             var p = Path(); p.move(to: CGPoint(x: x, y: r.minY)); p.addLine(to: CGPoint(x: x, y: r.maxY))
                             let held = dragging == id

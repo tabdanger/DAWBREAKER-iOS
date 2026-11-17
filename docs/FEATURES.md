@@ -1,16 +1,17 @@
 # DAWBREAKER — feature list
 
-Every feature built into DAWBREAKER since 31 October 2026, grouped by area, with its state and the
-commit that landed it. As of 13 November 2026 (main at fc2fe64).
+Features built into DAWBREAKER since 31 October 2026, grouped by area, with their recorded state
+and implementation commits. Reviewed 17 November 2026 against main at 4f1557c.
 
 States:
 
-- **TestFlight**: in a TestFlight build (everything up to commit 000b98b).
-- **Next build**: on main, in the next TestFlight build.
+- **TestFlight**: previously recorded as included in a TestFlight build.
+- **Next build**: implemented on main; the entry has not been updated to confirm shipping.
 - **Removed**: taken out and kept out.
 - **Open**: not built yet, or waiting on a decision.
 
 Keep this file current: add a line when a feature lands, move it to Removed when it goes.
+The historical shipping labels below are preserved; this review does not confirm a new upload.
 
 ## Tracks area and editing
 
@@ -119,7 +120,6 @@ Keep this file current: add a line when a feature lands, move it to Removed when
 - Keyboard transport buttons press the control bar's keys: rewind, forward, stop, play, record (MIDI Machine Control or controllers 115–119 out of the box); any button, pad or key can be learned onto them or onto Capture Recording in Settings › MIDI › Transport Buttons. Next build, 2ffaa56
 - Internal MIDI In and MIDI Out Channel in the Track Inspector. TestFlight, 6fa6002
 - Record MIDI to Track Here and Add Plug-in Before on MIDI FX slots. TestFlight, 4c548ea
-- Drop .mid files from anywhere with an Import Tempo / Match Project Tempo pop-up. Open, in progress
 
 ## Step Sequencer and kits
 
@@ -292,7 +292,7 @@ Keep this file current: add a line when a feature lands, move it to Removed when
 - Sample preview, with the preview crash fixed. TestFlight, 011408a
 - Quick Track (B): cards for every plug-in, tap the header to open, hold and drag to reorder, Replace on every card (swaps in place, one undo), knobs and pickers on every card. TestFlight, 03f7342, 1fd8154, 1e8c14b, 675ab1f
 - Library folders open in place, accordion style: tap a folder to drop its contents down under it, tap again to close; nested folders, several open at once, remembered across launches (Sample Folders, Loops, Samples, Plug-in Presets, Audio Patches, plug-in and AUv3 folders). Next build, c5f5b0a
-- AUv3 lists as developer folders in the Library and Browser too. Open
+- AUv3s in the Library's EXTERNAL pages and Browser open in developer folders, A to Z. Next build, 2fbc2a2
 - Library organised with nothing listed twice: INTERNAL (Danger Audio) and EXTERNAL (AUv3s on this iPad) at the top, each holding Instruments, MIDI FX and Audio FX in that order; then Instrument Patches, Audio Patches, Track Stack Patches, Plug-in Presets, Samples, Sample Folders, Loops, MIDI Files, Favorites. The separate Instruments, Audio Effects and MIDI Effects pages are gone; MS26 presets live in Plug-in Presets › MS26 with a folder per bank. Next build, 2fbc2a2
 
 ## Themes and UI
@@ -321,14 +321,14 @@ Keep this file current: add a line when a feature lands, move it to Removed when
 - Every setting, plug-in state and AUv3 state comes back with its song, recovered songs included. TestFlight, 5b9038c, 3aac108
 - This Build page: build number and changelog in the app and in TestFlight. TestFlight, 61b91f7
 - AI Models page: background stems switch (off by default). Next build, d175d06
-- Smart Tempo on by default (Project › Flex). Next build, d175d06
+- Smart Tempo off by default; enable it in Settings › Project › Flex. Next build, d175d06
 - Song Transpose under Tuning. TestFlight, 675ab1f
 - SELF-TEST in Settings: plug-in controls, project recall, presets, sequencer, removed plug-ins and more. TestFlight, d702b82
 - Stress Test: 1,000 tracks with frozen tracks. TestFlight, 2c826ad
 - DSP meter reads true; DSP by Track; the multi-core engine engages only when needed. TestFlight, bc77be9
 - Smoothness counter reads the real refresh rate and names the slowest window. Next build, f2854c8
 - Freeze watchdog: Last Freeze in Smoothness, frames over 50 ms counted, R MIXER STALL self-test. Next build, 22af885
-- About 90 regression checks in tools/ run before every push, including the names check and the weak-knob check. On main
+- Portable regression and DSP checks in tools/ cover the model, source rules, names, controls and audio processing. On main
 
 ## Export and build
 
@@ -339,7 +339,7 @@ Keep this file current: add a line when a feature lands, move it to Removed when
 - Version follows the build number: build N is version 0.N.0 (TestFlight and Settings › General › This Build). Next build
 - Mix renders on every CPU core; far less memory for big sessions; 100+ tracks at low CPU. TestFlight, d9a65c5, 638e856, 3200745
 - Website and privacy policy page (site/). On main, 324faf2; not published yet
-- Build on every push to main by itself. Open, needs the build-service webhook
+- Codemagic configuration triggers signed TestFlight builds on pushes to main; build-service webhook delivery must be verified separately. On main
 - Network tempo link between apps. Not possible (licence)
 
 ## Removed
@@ -362,7 +362,6 @@ Keep this file current: add a line when a feature lands, move it to Removed when
 
 - ROLL in the Step Sequencer: export one lane (current) or all on-lanes.
 - Kit names: unbranded (current) or carry the drum app's name.
-- AUv3 developer folders in the Library and Browser.
 - Same mix curve, knob depths and red WHITE 2A face in the 500 RACK app.
 - More bite on FORMANT SHIFT.
 - Red as its own theme card or a palette.

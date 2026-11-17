@@ -241,6 +241,16 @@ DAWBREAKER is an iPad DAW written in Swift and SwiftUI. Each file does one job.
    change what a stored value means (presets and automation store values, not travel).
    `tools/knobtaper/check.sh` (R KNOB TAPER) holds every knob to this at every 1 %.
 
+## Regression checks
+
+Run `sh tools/check.sh` from the repository root for all standalone checks, or pass suite names
+for a focused run (`sh tools/check.sh defuse waveform`). `--list` lists suites; `--swiftc PATH`
+selects one toolchain for every child check. Checks run sequentially so performance measurements
+do not compete with one another. Each suite keeps its full log, failures do not skip later suites,
+and the command exits unsuccessfully if any suite fails. Use `--log-dir DIR` to choose where the
+logs and summary go. These portable checks do not replace the unsigned iPad build or device checks.
+The manual **DAWBREAKER regression** workflow runs the same command on the build service.
+
 ## Before you change anything
 
 - Lock the approved layout (Design/Reference/01). Do not move controls or add navigation.

@@ -676,6 +676,27 @@ enum KitSelfTest {
         worst = 0
         for i in lat + 2000..<cut.count { worst = max(worst, abs(cut[i] + delta[i] - wire[i])) }
         check(worst < 1e-4, "R KIT: DEFUSE DELTA + output = the input (error \(worst))")
+        // A steady FFT-bin-centred sine saturates the cut. Compare the audible attenuation
+        // with both the face's band/deepest meters and the shared gain-reduction readout.
+        // In particular, half MIX blends amplitudes, not dB (20 dB × wet overstates the cut).
+        var meterError = 0.0
+        let meters = UnsafeMutablePointer<Float>.allocate(capacity: KitMailbox.meterCount)
+        defer { meters.deallocate() }
+        for mix in [0.0, 25, 50, 75, 100] {
+            let dsp = DefuseDSP()
+            let signal = sine(3000)
+            let (out, _) = runEffect(dsp, Defuse.ix,
+                                     ["defuse.depth": 20, "defuse.attack": 0, "defuse.release": 0, "defuse.mix": mix],
+                                     seconds: 1.2, signal: signal)
+            let audible = 20 * log10(0.5) - level(out, 3000)
+            dsp.meter(meters)
+            var displayed: Float = 0
+            for b in 0..<Defuse.displayBands { displayed = max(displayed, meters[b]) }
+            meterError = max(meterError, abs(Double(displayed) - audible),
+                             abs(Double(meters[Defuse.Meter.deepest]) - audible),
+                             abs(Double(-dsp.gainReductionDB) - audible))
+        }
+        check(meterError < 0.03, "R KIT: DEFUSE face and gain-reduction meters match audible attenuation at MIX 0 / 25 / 50 / 75 / 100 (largest error \(meterError) dB)")
     }
 
     /// The pitch of the last half second of a signal (the shared tracker), in Hz (0 = none).

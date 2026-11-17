@@ -1,10 +1,11 @@
 # DAWBREAKER on Codemagic (the only build and upload path; no GitHub Actions).
 #
-#   DAWBREAKER build check   compiles the Swift Playgrounds package for iPad, unsigned (minutes)
+#   DAWBREAKER build check   compiles the generated iPad project, unsigned (minutes)
+#   DAWBREAKER regression    runs every standalone tools/*/check.sh on Linux, keeping the logs
 #   DAWBREAKER TestFlight    builds, signs with the App Store Connect key, uploads to TestFlight,
 #                            waits for Apple to process it and hands it to the internal testers
 #   DAWBREAKER check         tests the API key and App Store Connect, lists the latest builds
-#   DAWBREAKER error map     claude/* branches: compiles, reports the first errors' file and line
+#   DAWBREAKER error map     claude/* and codex/* branches: compiles, reports the first errors' file and line
 #                            as pass / fail steps on the GitHub check run (tools/codemagic/errors.sh)
 #
 # TestFlight runs by itself on every push to main (a newer push cancels a build still running,
@@ -35,28 +36,64 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Show Xcode
-        script: xcodebuild -version
+      - name: Make the Xcode project with XcodeGen
+        script: |
+          set -e
+          xcodebuild -version
+          command -v xcodegen > /dev/null || brew install xcodegen
+          DAWBREAKER_BUILD=1 python3 xcode/generate.py
+          python3 codemagic/scripts/whats_new.py xcode/build/app/Resources/WhatsNew.txt "$HOME/what-to-test.txt" || touch xcode/build/app/Resources/WhatsNew.txt
+          xcodegen generate --spec xcode/project.yml
       - name: Build DAWBREAKER for iPad (Release, unsigned)
         script: |
           set -o pipefail
-          cd DAWBREAKER.swiftpm
           xcodebuild \
+            -project xcode/DAWBREAKER.xcodeproj \
             -scheme DAWBREAKER \
             -destination 'generic/platform=iOS' \
             -configuration Release \
             -derivedDataPath "$CM_BUILD_DIR/dd-release" \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             build 2>&1 | tee "$CM_BUILD_DIR/build-release.log" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" "$CM_BUILD_DIR/build-release.log"
     artifacts:
       - build-release.log
 
+  dawbreaker-regression:
+    name: DAWBREAKER regression
+    instance_type: linux_x2
+    max_build_duration: 120
+    # Start manually: these checks compile Linux harnesses and do not sign or publish an app.
+    environment:
+      ubuntu: 24.04
+    cache:
+      cache_paths:
+        - ~/.cache/dawbreaker/swift-6.0.3-RELEASE-ubuntu24.04
+    scripts:
+      - name: Prepare the standalone Swift toolchain
+        script: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y binutils libcurl4-openssl-dev libedit2 libgcc-13-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libz3-dev pkg-config zlib1g-dev
+          TOOLCHAINS="$HOME/.cache/dawbreaker"
+          TOOLCHAIN="$TOOLCHAINS/swift-6.0.3-RELEASE-ubuntu24.04"
+          if [ ! -x "$TOOLCHAIN/usr/bin/swiftc" ]; then
+            mkdir -p "$TOOLCHAINS"
+            curl --fail --location --retry 3 https://download.swift.org/swift-6.0.3-release/ubuntu2404/swift-6.0.3-RELEASE/swift-6.0.3-RELEASE-ubuntu24.04.tar.gz -o "$CM_BUILD_DIR/swift.tar.gz"
+            tar -xzf "$CM_BUILD_DIR/swift.tar.gz" -C "$TOOLCHAINS"
+          fi
+          "$TOOLCHAIN/usr/bin/swiftc" --version
+          echo "SWIFTC=$TOOLCHAIN/usr/bin/swiftc" >> "$CM_ENV"
+      - name: Run every standalone regression check
+        script: sh tools/check.sh --log-dir "$CM_BUILD_DIR/regression-logs"
+    artifacts:
+      - regression-logs/**
+
   dawbreaker-error-map:
     name: DAWBREAKER error map
     instance_type: mac_mini_m2
     max_build_duration: 45
-    # Every push to a claude/* branch: the app compiled as the TestFlight archive compiles it
+    # Every push to a claude/* or codex/* branch: the app compiled as the TestFlight archive compiles it
     # (XcodeGen project, Release, unsigned), and its first compile errors listed as pass / fail
     # steps, so the file and line of each can be read from the GitHub check run without a
     # Codemagic login (codemagic/scripts/error_map.py; read them with tools/codemagic/errors.sh).
@@ -65,6 +102,9 @@ workflows:
         - push
       branch_patterns:
         - pattern: claude/*
+          include: true
+          source: true
+        - pattern: codex/*
           include: true
           source: true
       cancel_previous_builds: true

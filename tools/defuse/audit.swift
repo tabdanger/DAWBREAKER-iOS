@@ -66,6 +66,9 @@ func cut(_ set: [String: Double], _ hz: Double, right: Bool = false, r: Double =
 
 print("DEFUSE audit (48 kHz unless shown)")
 
+// The app's self-test includes the face and gain-reduction readouts at partial MIX.
+KitSelfTest.defuse { line($0, $1) }
+
 // 1. DEPTH 0 is a wire delayed by exactly the latency, at every rate.
 for r in [44_100.0, 48_000, 96_000, 192_000] {
     let lat = Defuse.latency(sampleRate: r)

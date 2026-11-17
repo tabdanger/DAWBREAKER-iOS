@@ -130,13 +130,19 @@ final class DefuseDSP: KitEffectDSP {
         p.initialize(repeating: 0, count: Defuse.displayBands)
         return p
     }()
+    /// The applied linear gain in each display band (scratch, audio thread only).
+    private let mixedBandGain: UnsafeMutablePointer<Float> = {
+        let p = UnsafeMutablePointer<Float>.allocate(capacity: Defuse.displayBands)
+        p.initialize(repeating: 1, count: Defuse.displayBands)
+        return p
+    }()
     private var deepest: Float = 0
     private var fill = 0
     private var lastMode = -1
 
     var latencySamples: Int { Defuse.latency(sampleRate: sampleRate) }
 
-    deinit { free(); shown.deallocate() }
+    deinit { free(); shown.deallocate(); mixedBandGain.deallocate() }
 
     private func free() {
         guard prepared else { return }
@@ -354,9 +360,15 @@ final class DefuseDSP: KitEffectDSP {
         let delta = v.on(Defuse.delta)
         let toGain: Float = -0.115_129_25          // −ln(10) / 20
         let cutB2 = mode == 0 ? cutA! : cutB!
+        mixedBandGain.update(repeating: 1, count: Defuse.displayBands)
+        var lowestGain: Float = 1
         for k in 0..<bins {
             let gA = 1 - wet * (1 - expf(cutA[k] * toGain))
             let gB = 1 - wet * (1 - expf(cutB2[k] * toGain))
+            let gain = min(gA, gB)
+            lowestGain = min(lowestGain, gain)
+            let b = Int(band[k])
+            if b >= 0 { mixedBandGain[b] = min(mixedBandGain[b], gain) }
             let fA = delta ? 1 - gA : gA, fB = delta ? 1 - gB : gB
             aR[k] *= fA; aI[k] *= fA; bR[k] *= fB; bI[k] *= fB
         }
@@ -367,16 +379,16 @@ final class DefuseDSP: KitEffectDSP {
                 aR[k] = lr; aI[k] = li; bR[k] = rr; bI[k] = ri
             }
         }
-        // The face: the deepest cut per display band, held and given back at 30 dB/s.
+        // The face: the applied cut per display band, held and given back at 30 dB/s.
+        // MIX blends amplitudes, so cut × wet is not the resulting attenuation in dB.
+        // Convert the gains already used above once per band, rather than once per FFT bin.
         let back = Float(30 * hopSeconds)
-        for b in 0..<Defuse.displayBands { shown[b] = max(shown[b] - back, 0) }
-        var most: Float = 0
-        for k in 0..<bins {
-            let c = max(cutA[k], cutB2[k]) * wet
-            if c > most { most = c }
-            let b = Int(band[k])
-            if b >= 0 && c > shown[b] { shown[b] = c }
+        for b in 0..<Defuse.displayBands {
+            let gain = mixedBandGain[b]
+            let c: Float = gain < 1 ? -20 * log10f(max(gain, 1e-20)) : 0
+            shown[b] = max(c, shown[b] - back, 0)
         }
+        let most: Float = lowestGain < 1 ? -20 * log10f(max(lowestGain, 1e-20)) : 0
         deepest = max(most, deepest - back)
         // Back to one complex spectrum (W = L + i·R and its mirror), one inverse FFT.
         let half = n / 2
