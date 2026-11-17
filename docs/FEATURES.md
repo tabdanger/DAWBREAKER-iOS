@@ -238,6 +238,7 @@ The historical shipping labels below are preserved; this review does not confirm
 - PITCHLINE detection and snapping rebuilt after a measured audit: no octave slips, vibrato stays on its note, chords left alone, corrections on time in every MODE (HIGH QUALITY 25.5 ms), one clean shifter; AMOUNT, HUMANIZE and KEEP VIBRATO heard from 1 % on the MIX curve; tools/pitchline check. Next build, 360b737
 - PITCHLINE corrects at every RETUNE SPEED (SPEED sets how fast a note lands, half-way = 50 ms), MIX is one voice (no doubled sound), HUMANIZE from 1 %; NOTES page pitch edits exact to the cent, SPLIT / JOIN keep unedited notes, tools/notespage check of every knob and toolbar action. Next build, 9ee1894
 - **DEFUSE** resonance suppressor: finds harsh rings anywhere from 50 Hz to 20 kHz against the surrounding spectrum and cuts only them, live; DEPTH, SHARPNESS, SELECTIVITY, ATTACK, RELEASE, FOCUS LOW / HIGH with LOW / HIGH WEIGHT, CHANNELS (STEREO, L / R, MID / SIDE, MID ONLY, SIDE ONLY), DELTA, MIX; screen of what is taken out; 9 presets; 21 ms delay, compensated; tools/defuse check. Next build, 81cd1fa
+- DEFUSE meters report the cut actually applied after MIX; crossed FOCUS frequency controls keep the correct edge labels and drag highlights. Next build
 - **DOWNSHIFT** half-time: GEAR 1.5×, 2×, 4×, no loop-length cap, LOOP ALL as the default. TestFlight, f644d3e, f9fc4ee, 5d5d574
 - **RED CLIP** clipper (4× oversampling on bounce) and **CONSOLE E** channel strip as stock plug-ins. TestFlight, 57894ad, 0feba02
 - **TRUEPHASE EQ**, **MIRROR EQ**, **QUADPRESS**, **HALO**, **TAPGRID**, **OFFSET**, **MANGLE**, **FINISHER**, each with its own face. TestFlight, 55a14a5, 66ff8c0, 0ec3dd4
@@ -329,6 +330,7 @@ The historical shipping labels below are preserved; this review does not confirm
 - Smoothness counter reads the real refresh rate and names the slowest window. Next build, f2854c8
 - Freeze watchdog: Last Freeze in Smoothness, frames over 50 ms counted, R MIXER STALL self-test. Next build, 22af885
 - Portable regression and DSP checks in tools/ cover the model, source rules, names, controls and audio processing. On main
+- `sh tools/check.sh` runs all standalone suites sequentially with retained logs and a failure summary; optional suite names, `--list`, `--swiftc` and `--log-dir`. The manual DAWBREAKER regression build-service workflow runs the same command; unsigned error-map builds cover working branches under `claude/*` and `codex/*`.
 
 ## Export and build
 
