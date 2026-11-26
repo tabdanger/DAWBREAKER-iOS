@@ -309,7 +309,53 @@ func hnr(_ x: [Float], from a: Double, to b: Double, hz: Double) -> Double {
     return 10 * log10(r / (1 - r))
 }
 
+/// A continuous tone crosses the chromatic boundary by a small, stable step.
+func testFastBoundaryRetune() {
+    let change = 96 * 256
+    for rising in [true, false] {
+        let before = rising ? 60.32 : 60.68
+        let after = rising ? 60.68 : 60.32
+        let firstTarget = Int(before.rounded())
+        let nextTarget = Int(after.rounded())
+        var fast = PitchLineCorrector(), slow = PitchLineCorrector()
+        fast.prepare(sampleRate: rate)
+        slow.prepare(sampleRate: rate)
+        fast.setRange(low: 90, high: 800)
+        slow.setRange(low: 90, high: 800)
+        fast.setSpeed(milliseconds: 20)
+        slow.setSpeed(milliseconds: 100)
+        var phase = 0.0
+        var fastAt: Int?, slowAt: Int?
+        var stayedLocked = true
+        for i in 0..<(2 * change) {
+            let pitch = i < change ? before : after
+            let sample = Float(0.3 * sin(phase))
+            phase += 2 * Double.pi * 440 * pow(2, (pitch - 69) / 12) / rate
+            let decision = fast.push(sample)
+            _ = slow.push(sample)
+            if !decision { continue }
+            if i >= change / 2 && i < change {
+                stayedLocked = stayedLocked && fast.target == firstTarget
+            } else if i >= change {
+                if fastAt == nil && fast.target == nextTarget { fastAt = i }
+                if slowAt == nil && slow.target == nextTarget { slowAt = i }
+                if fastAt != nil { stayedLocked = stayedLocked && fast.target == nextTarget }
+            }
+        }
+        let direction = rising ? "up" : "down"
+        guard let fastAt, let slowAt else {
+            require(false, "Small step \(direction): target was never acquired")
+            continue
+        }
+        let gain = Double(slowAt - fastAt) * 1000 / rate
+        report("Small step \(direction): target acquisition gain at 20 vs 100 ms", "\(f(gain)) ms")
+        require(stayedLocked && slowAt - fastAt >= fast.hopSize,
+                "Small step \(direction): fast retune must acquire sooner and hold the target")
+    }
+}
+
 func run() {
+    testFastBoundaryRetune()
     let modes = [0, 1, 2]
     let modeNames = ["LIVE", "LOW LAT", "HQ"]
 
