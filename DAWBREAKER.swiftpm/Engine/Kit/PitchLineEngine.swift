@@ -129,21 +129,37 @@ struct PitchLineCorrector {
         recentSum += midi
         recentPos += 1; if recentPos == PitchLineCorrector.centreHops { recentPos = 0 }
         centre = recentSum / Float(recentCount)
-        // A steady voice (no vibrato: the last ~40 ms within 10 cents, the whole cycle within 50)
-        // is followed sooner: its centre is those last readings, so a small step to the next note
-        // (a sloppy semitone, 25 cents of movement) is heard in about 40 ms, not after a vibrato
-        // cycle. A vibrato's turning points are steady for a moment too, but its cycle is not.
+        // Use a shorter confirmation at fast SPEED only when the newest readings are
+        // nearly level. The full-cycle spread still rejects wide vibrato at its peaks.
+        let count = min(recentCount, PitchLineCorrector.steadyHops)
+        let shortCount = 4
+        let fastLanding = landSeconds <= 0.020 && recentCount >= 2 * PitchLineCorrector.steadyHops
         var low = Float.greatestFiniteMagnitude, high = -Float.greatestFiniteMagnitude
         var lowAll = low, highAll = high, sum: Float = 0
+        var priorLow = low, priorHigh = high
+        var shortSum: Float = 0
+        var shortSteady = false
         var j = recentPos
         for n in 0..<recentCount {
             j -= 1; if j < 0 { j = PitchLineCorrector.centreHops - 1 }
             let m = recent[j]
             lowAll = min(lowAll, m); highAll = max(highAll, m)
-            if n < PitchLineCorrector.steadyHops { low = min(low, m); high = max(high, m); sum += m }
+            if highAll - lowAll >= PitchLineCorrector.steadyCycle { return }
+            if n < count {
+                low = min(low, m); high = max(high, m); sum += m
+                if fastLanding && n + 1 == shortCount {
+                    shortSteady = high - low < 0.04
+                    shortSum = sum
+                }
+            } else if shortSteady {
+                priorLow = min(priorLow, m); priorHigh = max(priorHigh, m)
+            }
         }
-        if recentCount > 0 && high - low < PitchLineCorrector.steadySpread && highAll - lowAll < PitchLineCorrector.steadyCycle {
-            centre = sum / Float(min(recentCount, PitchLineCorrector.steadyHops))
+        // Both sides must be steady. A vibrato peak alone can look level for four hops.
+        if shortSteady && priorHigh - priorLow < PitchLineCorrector.steadySpread {
+            centre = shortSum / Float(shortCount)
+        } else if high - low < PitchLineCorrector.steadySpread {
+            centre = sum / Float(count)
         }
     }
 
