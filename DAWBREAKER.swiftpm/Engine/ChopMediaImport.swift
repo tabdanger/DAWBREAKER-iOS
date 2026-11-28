@@ -3,7 +3,7 @@ import AVFoundation
 import Foundation
 
 enum ChopMediaImport {
-    struct Sound {
+    struct Sound: Sendable {
         let file: String
         let name: String
         var url: URL { ChopAudio.audioFolder.appendingPathComponent(file) }
@@ -15,8 +15,6 @@ enum ChopMediaImport {
         var errorDescription: String? { message }
     }
 
-    private static let folderKey = "karate.originalsFolder"
-
     static func remembered(_ id: String) -> Sound? {
         guard let pair = UserDefaults.standard.stringArray(forKey: "karate.video." + id), pair.count == 2 else { return nil }
         let sound = Sound(file: pair[0], name: pair[1])
@@ -25,32 +23,6 @@ enum ChopMediaImport {
 
     static func remember(_ sound: Sound, for id: String) {
         UserDefaults.standard.set([sound.file, sound.name], forKey: "karate.video." + id)
-    }
-
-    static func rememberFolder(_ folder: URL) throws {
-        let scoped = folder.startAccessingSecurityScopedResource()
-        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
-        let data = try folder.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-        UserDefaults.standard.set(data, forKey: folderKey)
-    }
-
-    /// Resolve the creator's own source by exact video ID, including "Title [id].mp4".
-    static func fromFolder(_ id: String) async throws -> Sound? {
-        guard let data = UserDefaults.standard.data(forKey: folderKey) else { return nil }
-        var stale = false
-        guard let folder = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return nil }
-        let scoped = folder.startAccessingSecurityScopedResource()
-        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
-        if stale { try? rememberFolder(folder) }
-        guard let entries = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey],
-                                                           options: [.skipsSubdirectoryDescendants, .skipsHiddenFiles]) else { return nil }
-        while let entry = entries.nextObject() as? URL {
-            try Task.checkCancellation()
-            guard ChopLink.matchesOriginal(entry, id: id),
-                  (try? entry.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
-            return try await wav(from: entry, name: entry.deletingPathExtension().lastPathComponent)
-        }
-        return nil
     }
 
     private final class DownloadLimit: NSObject, URLSessionDownloadDelegate {
@@ -62,7 +34,7 @@ enum ChopMediaImport {
         }
     }
 
-    static func download(_ url: URL, forceWAV: Bool) async throws -> Sound {
+    static func download(_ url: URL, forceWAV: Bool, name suggestedName: String? = nil, fileExtension: String? = nil) async throws -> Sound {
         let temp: URL, response: URLResponse
         do {
             (temp, response) = try await URLSession.shared.download(from: url, delegate: DownloadLimit())
@@ -76,7 +48,7 @@ enum ChopMediaImport {
         }
         if let message = ImportLimits.refusal(temp, kind: .audio, checkExtension: false) { throw Failure(message) }
         let suggested = response.suggestedFilename ?? url.lastPathComponent
-        let ext = (suggested as NSString).pathExtension
+        let ext = fileExtension ?? (suggested as NSString).pathExtension
         let kind = ChopLink.kind(mime: response.mimeType, pathExtension: ext.isEmpty ? url.pathExtension : ext)
         let suffix: String
         let convert: Bool
@@ -88,7 +60,7 @@ enum ChopMediaImport {
         let staged = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(suffix)
         try fm.moveItem(at: temp, to: staged)
         defer { try? fm.removeItem(at: staged) }
-        let name = response.suggestedFilename.map { ($0 as NSString).deletingPathExtension } ?? ChopLink.name(url)
+        let name = suggestedName ?? response.suggestedFilename.map { ($0 as NSString).deletingPathExtension } ?? ChopLink.name(url)
         if convert { return try await wav(from: staged, name: name) }
         try Task.checkCancellation()
         guard let audio = try? AVAudioFile(forReading: staged), audio.length > 0 else { throw Failure("This file has no readable audio.") }

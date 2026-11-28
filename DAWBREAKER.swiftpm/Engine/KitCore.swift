@@ -164,7 +164,10 @@ final class KitMailbox {
     private var maskVersion: UInt64 = 1
     private var pendingObject: AnyObject?
     private var objectVersion: UInt64 = 0
-    private var retained: [AnyObject] = []
+    private struct HandedObject { let version: UInt64; let object: AnyObject }
+    private var retained: [HandedObject] = []
+    // A version acknowledged at the next pull, after the preceding take has returned.
+    private var completedObjectVersion: UInt64 = 0
     private let shown: UnsafeMutablePointer<Double>
     // Audio side.
     private let base: UnsafeMutablePointer<Double>
@@ -286,15 +289,17 @@ final class KitMailbox {
         }
     }
 
-    /// Main thread: hand the DSP an object. The mailbox keeps the last few alive so the audio
-    /// thread never frees one.
+    /// Main thread: retain the last completed handoff, any in-flight handoff, and the newest
+    /// pending object. A fixed history could discard the DSP's source during a burst of edits,
+    /// making its next swap free large buffers on the audio thread. Unseen requests can go now.
     func hand(_ object: AnyObject) {
-        lock.withLock {
+        let versions = lock.withLock {
             pendingObject = object
             objectVersion &+= 1
+            return (objectVersion, objectSeen, completedObjectVersion)
         }
-        retained.append(object)
-        if retained.count > 4 { retained.removeFirst(retained.count - 4) }
+        retained.append(HandedObject(version: versions.0, object: object))
+        retained.removeAll { $0.version != versions.0 && $0.version != versions.1 && $0.version != versions.2 }
     }
 
     /// Main thread: the automated values the audio is running with (NaN = not automated).
@@ -306,6 +311,7 @@ final class KitMailbox {
     @inline(__always) func pull(_ take: (AnyObject) -> Void) -> KitValues {
         var object: AnyObject? = nil
         if lock.tryLock() {
+            completedObjectVersion = objectSeen
             if version != seen {
                 for i in 0..<count { base[i] = pending[i] }
                 seen = version

@@ -134,7 +134,33 @@ enum ChopSelfTest {
 
     // MARK: The map
 
+    private final class HeldSource {
+        let id: Int
+        let released: (Int) -> Void
+        init(_ id: Int, released: @escaping (Int) -> Void) { self.id = id; self.released = released }
+        deinit { released(id) }
+    }
+
     static func mapping(_ check: (Bool, String) -> Void) {
+        let handoffs = KitMailbox(values: [])
+        var currentSource: AnyObject?
+        var inPull = false
+        var released: [Int] = [], releasedInPull: [Int] = []
+        let release: (Int) -> Void = { id in
+            released.append(id)
+            if inPull { releasedInPull.append(id) }
+        }
+        handoffs.hand(HeldSource(1, released: release))
+        _ = handoffs.pull { currentSource = $0 }
+        for id in 2...20 { handoffs.hand(HeldSource(id, released: release)) }
+        check(released.count == 18 && !released.contains(1), "R CHOP: unseen handoffs retire without losing the playing source")
+        inPull = true
+        _ = handoffs.pull { currentSource = $0 }
+        _ = handoffs.pull { currentSource = $0 }
+        inPull = false
+        handoffs.hand(HeldSource(21, released: release))
+        check(releasedInPull.isEmpty && released.contains(1) && (currentSource as? HeldSource)?.id == 20,
+              "R CHOP: burst source swaps release old buffers on the publisher, never inside an audio pull")
         let mailbox = KitMailbox(values: [0, 0])
         mailbox.setAutomated([true, false])
         mailbox.setAutomated(index: 0, 0.75)
@@ -551,9 +577,6 @@ enum ChopSelfTest {
         for link in ["youtube.com/watch?v=abc", "youtube.com.fake.org/watch?v=\(id)", "youtube.com/playlist?list=\(id)", "youtu.be/\(id)/extra"] {
             check(ChopLink.url(link).flatMap(ChopLink.videoID) == nil, "R CHOP: unrelated URLs cannot select a saved original")
         }
-        check(ChopLink.matchesOriginal(URL(fileURLWithPath: "Beat [\(id)].MP4"), id: id)
-              && !ChopLink.matchesOriginal(URL(fileURLWithPath: "\(id.lowercased()).mp4"), id: id)
-              && !ChopLink.matchesOriginal(URL(fileURLWithPath: "\(id).txt"), id: id), "R CHOP: originals match by case-sensitive video ID and media type")
         check(ChopLink.name(URL(string: "https://example.com/a/My%20Loop%2090bpm.wav")!) == "My Loop 90bpm", "R CHOP: the sound is named after the link's file")
     }
 

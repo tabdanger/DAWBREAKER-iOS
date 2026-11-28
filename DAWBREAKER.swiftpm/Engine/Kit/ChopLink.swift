@@ -37,16 +37,6 @@ enum ChopLink {
         return id
     }
 
-    static func matchesOriginal(_ file: URL, id: String) -> Bool {
-        let kind = kind(mime: nil, pathExtension: file.pathExtension)
-        switch kind {
-        case .audio, .movie:
-            let stem = file.deletingPathExtension().lastPathComponent
-            return stem == id || stem.hasSuffix("[\(id)]")
-        default: return false
-        }
-    }
-
     /// The audio files a link may be.
     static let extensions: Set<String> = ["wav", "wave", "aif", "aiff", "aifc", "mp3", "m4a", "aac", "flac", "caf"]
 
