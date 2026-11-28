@@ -170,7 +170,11 @@ struct ChopLinkImport: View {
             try Task.checkCancellation()
             guard job?.id == request.id, instance.model.extras.strings["file"] == previousFile else { return }
             if let associatedID { ChopMediaImport.remember(sound, for: associatedID) }
-            if previousFile != sound.file { instance.definition.onImport?(instance, sound.file, sound.name) }
+            if previousFile != sound.file {
+                ChopWork.of(instance).take(instance, file: sound.file, name: sound.name, asChopBank: true)
+            } else if instance.model.values[Chop.mode] != 0 {
+                instance.model.set("chop.mode", 0)
+            }
             created = nil
             dismiss()
         } catch let problem {

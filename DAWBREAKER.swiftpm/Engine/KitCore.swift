@@ -186,6 +186,7 @@ final class KitMailbox {
     private var maskSeen: UInt64 = 0
     private var objectSeen: UInt64 = 0
     private var dirty = true
+    private var automationReadoutDirty = false
     /// The newest sound out (for the face's spectrum).
     let scope = KitScopeRing()
     /// Written by the audio thread, read by faces (no lock: one word).
@@ -315,6 +316,7 @@ final class KitMailbox {
                     mask[i] = pendingMask[i]
                     if !mask[i] { auto[i] = .nan }
                 }
+                automationReadoutDirty = true
                 maskSeen = maskVersion
                 dirty = true
             }
@@ -322,7 +324,10 @@ final class KitMailbox {
                 object = pendingObject
                 objectSeen = objectVersion
             }
-            for i in 0..<count { shown[i] = mask[i] ? auto[i] : .nan }
+            if automationReadoutDirty {
+                for i in 0..<count { shown[i] = mask[i] ? auto[i] : .nan }
+                automationReadoutDirty = false
+            }
             lock.unlock()
         }
         if let object { take(object) }
@@ -372,6 +377,7 @@ final class KitMailbox {
     @inline(__always) func setAutomated(index i: Int, _ value: Double) {
         guard i >= 0, i < count, value.isFinite, auto[i] != value else { return }
         auto[i] = value
+        automationReadoutDirty = true
         dirty = true
     }
 }

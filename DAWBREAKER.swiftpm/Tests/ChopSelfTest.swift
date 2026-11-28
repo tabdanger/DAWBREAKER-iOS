@@ -135,6 +135,15 @@ enum ChopSelfTest {
     // MARK: The map
 
     static func mapping(_ check: (Bool, String) -> Void) {
+        let mailbox = KitMailbox(values: [0, 0])
+        mailbox.setAutomated([true, false])
+        mailbox.setAutomated(index: 0, 0.75)
+        _ = mailbox.pull { _ in }
+        _ = mailbox.pull { _ in }
+        check(mailbox.automatedNow()[0] == 0.75, "R CHOP: unchanged automation stays visible across idle blocks")
+        mailbox.setAutomated([false, false])
+        _ = mailbox.pull { _ in }
+        check(mailbox.automatedNow()[0].isNaN, "R CHOP: removing an automation lane clears its readout")
         let ids = Chop.params.map(\.spec.id.rawValue)
         check(Set(ids).count == ids.count && Chop.params.count == 30 + Chop.padCount * Chop.fieldCount && Chop.padCount == 64,
               "R CHOP: one parameter map, every id once (\(Chop.params.count) parameters)")

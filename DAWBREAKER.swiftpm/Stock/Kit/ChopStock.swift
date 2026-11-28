@@ -130,12 +130,13 @@ final class ChopWork: ObservableObject, KitSampleReloading {
 
     /// A sound was imported: it replaces the last one, every bank empties and plays the whole
     /// sound again, bank 1 shows, and KEY SHIFT / ORIGINAL BPM reset.
-    func take(_ inst: KitInstance, file: String, name: String) {
+    func take(_ inst: KitInstance, file: String, name: String, asChopBank: Bool = false) {
         inst.model.setMany("load sample") { v, x in
             x.strings["file"] = file
             x.strings["name"] = name
             x.strings.removeValue(forKey: ChopWork.stemChopsKey)
-            v[Chop.bpm] = QuickSamplerHost.tempo(fromName: name) ?? 0
+            v[Chop.bpm] = asChopBank ? 0 : (QuickSamplerHost.tempo(fromName: name) ?? 0)
+            if asChopBank { v[Chop.mode] = 0 }
             v[Chop.key] = 0
             v[Chop.selected] = 1
             v[Chop.bankIndex] = 1
@@ -175,7 +176,9 @@ final class ChopWork: ObservableObject, KitSampleReloading {
         }
         busy = "LOADING \(name.uppercased())…"
         loadQueue.async { [weak self, weak inst] in
+            guard let work = self, work.generationLock.withLock({ work.latestGeneration == gen }) else { return }
             let buffer = AudioClipStore.decode(QuickSamplerHost.fileURL(file), to: r, toFile: true)
+            guard work.generationLock.withLock({ work.latestGeneration == gen }) else { return }
             let analysis = buffer.map { ChopAudio.analyse($0, sampleRate: r) }
             DispatchQueue.main.async {
                 guard let self, let inst, self.generation == gen else { return }
