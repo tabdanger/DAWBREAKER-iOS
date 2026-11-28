@@ -53,8 +53,22 @@ enum ChopMediaImport {
         return nil
     }
 
+    private final class DownloadLimit: NSObject, URLSessionDownloadDelegate {
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
+
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                        totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+            if max(totalBytesWritten, totalBytesExpectedToWrite) > ImportLimits.maxBytes(.audio) { downloadTask.cancel() }
+        }
+    }
+
     static func download(_ url: URL, forceWAV: Bool) async throws -> Sound {
-        let (temp, response) = try await URLSession.shared.download(from: url)
+        let temp: URL, response: URLResponse
+        do {
+            (temp, response) = try await URLSession.shared.download(from: url, delegate: DownloadLimit())
+        } catch let error as URLError where error.code == .cancelled && !Task.isCancelled {
+            throw Failure("The download was interrupted or exceeds the audio import limit.")
+        }
         let fm = FileManager.default
         defer { try? fm.removeItem(at: temp) }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
@@ -74,7 +88,7 @@ enum ChopMediaImport {
         let staged = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(suffix)
         try fm.moveItem(at: temp, to: staged)
         defer { try? fm.removeItem(at: staged) }
-        let name = (suggested as NSString).deletingPathExtension
+        let name = response.suggestedFilename.map { ($0 as NSString).deletingPathExtension } ?? ChopLink.name(url)
         if convert { return try await wav(from: staged, name: name) }
         try Task.checkCancellation()
         guard let audio = try? AVAudioFile(forReading: staged), audio.length > 0 else { throw Failure("This file has no readable audio.") }

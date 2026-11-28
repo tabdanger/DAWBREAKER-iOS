@@ -131,6 +131,9 @@ final class ChopWork: ObservableObject, KitSampleReloading {
     /// A sound was imported: it replaces the last one, every bank empties and plays the whole
     /// sound again, bank 1 shows, and KEY SHIFT / ORIGINAL BPM reset.
     func take(_ inst: KitInstance, file: String, name: String, asChopBank: Bool = false) {
+        // Explicit re-import also rebuilds a bank if an intervening source never finished loading.
+        autoChopped = ""
+        loaded = ""
         inst.model.setMany("load sample") { v, x in
             x.strings["file"] = file
             x.strings["name"] = name
