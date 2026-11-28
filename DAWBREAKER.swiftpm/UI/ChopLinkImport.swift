@@ -135,14 +135,13 @@ struct ChopLinkImport: View {
             switch request.source {
             case .lookup(let id):
                 associatedID = id
+                videoID = id
                 if let cached = ChopMediaImport.remembered(id) {
                     sound = cached
                 } else if let matched = try await ChopMediaImport.fromFolder(id) {
                     sound = matched
                     created = matched
                 } else {
-                    try Task.checkCancellation()
-                    videoID = id
                     return
                 }
             case .folder(let folder):

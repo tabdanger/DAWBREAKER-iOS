@@ -33,7 +33,27 @@ enum ChopSlicer {
 
     /// Onsets in a mono signal, sorted by frame.
     static func onsets(_ x: [Float], sampleRate: Double) -> [ChopOnset] {
-        let n = x.count / hop
+        onsets(count: x.count, sampleRate: sampleRate) { x[$0] }
+    }
+
+    /// Compute the same decimated signal one sample at a time. The prefix, when supplied, is
+    /// the mono audio already prepared for key and tempo detection.
+    static func stereoOnsets(left: UnsafePointer<Float>, right: UnsafePointer<Float>, frames: Int,
+                             sampleRate: Double, factor: Int, prefix: [Float] = []) -> [ChopOnset] {
+        let count = min(frames, Int(sampleRate * 600)) / factor
+        let scale = 0.5 / Float(factor)
+        let detected = onsets(count: count, sampleRate: sampleRate / Double(factor)) { i in
+            if i < prefix.count { return prefix[i] }
+            var sum: Float = 0
+            let base = i * factor
+            for k in 0..<factor { sum += left[base + k] + right[base + k] }
+            return sum * scale
+        }
+        return detected.map { ChopOnset(frame: $0.frame * factor, strength: $0.strength) }
+    }
+
+    private static func onsets(count: Int, sampleRate: Double, sample: (Int) -> Float) -> [ChopOnset] {
+        let n = count / hop
         guard n > 4 else { return [] }
         var e = [Float](repeating: 0, count: n)
         var prev: Float = 0
@@ -41,9 +61,10 @@ enum ChopSlicer {
             var sum: Float = 0
             let base = t * hop
             for i in base..<(base + hop) {
-                let d = x[i] - prev
-                prev = x[i]
-                sum += d * d + 0.1 * x[i] * x[i]
+                let value = sample(i)
+                let d = value - prev
+                prev = value
+                sum += d * d + 0.1 * value * value
             }
             e[t] = logf(sum / Float(hop) + 1e-9)
         }

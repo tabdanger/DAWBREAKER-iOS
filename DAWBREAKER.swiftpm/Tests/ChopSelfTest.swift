@@ -336,6 +336,16 @@ enum ChopSelfTest {
         let near = hits.filter { h in on.contains { abs($0.frame - h) <= ChopSlicer.hop * 2 } }.count
         check(near == hits.count && on.count <= hits.count + 2, "R CHOP: onsets land on the hits (\(near) of \(hits.count), \(on.count) found)")
 
+        let mono: [Float] = stride(from: 0, to: n - 1, by: 2).map { i in
+            let first = x[i] + x[i], second = x[i + 1] + x[i + 1]
+            return (first + second) * 0.25
+        }
+        let reference = ChopSlicer.onsets(mono, sampleRate: rate / 2).map { $0.frame * 2 }
+        let streamed = x.withUnsafeBufferPointer { p in
+            ChopSlicer.stereoOnsets(left: p.baseAddress!, right: p.baseAddress!, frames: n, sampleRate: rate,
+                                    factor: 2, prefix: Array(mono.prefix(12345)))
+        }
+        check(streamed.map(\.frame) == reference, "R CHOP: streamed stereo analysis preserves detected transient frames")
         let found = ChopSlicer.find(on, frames: n, sampleRate: rate, bpm: 120, count: 8)
         let sorted = zip(found, found.dropFirst()).allSatisfy { $0.start < $1.start && $0.end <= $1.start + 1e-9 }
         let phrase = Double(ChopSlicer.phraseFrames(bpm: 120, sampleRate: rate)) / Double(n)
