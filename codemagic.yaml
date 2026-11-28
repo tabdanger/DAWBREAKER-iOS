@@ -71,6 +71,21 @@ workflows:
     environment:
       xcode: latest
     scripts:
+      - name: Check monitoring ring and recording passes
+        script: |
+          set -e
+          sh tools/monitor/check.sh
+          sh tools/punch/check.sh
+        ignore_failure: true
+      - name: Check native movie to WAV conversion
+        script: |
+          set -e
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          sh tools/karatewav/check.sh
+        ignore_failure: true
+      - name: Check Karate pads, loop seams and DSP budget
+        script: sh tools/chop/check.sh --cpu
+        ignore_failure: true
       - name: Make the Xcode project with XcodeGen
         script: |
           set -e

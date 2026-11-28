@@ -106,6 +106,33 @@ enum ChopSlicer {
         }
     }
 
+    /// Keep the onsets found by FIND. If spacing left holes, subdivide the largest remaining
+    /// regions until every playable pad has a distinct start. Manual FIND retains its spacing.
+    static func importBank(_ onsets: [ChopOnset], frames: Int, sampleRate: Double, bpm: Double) -> [ChopCut] {
+        let count = min(Chop.bankSize, frames / 4)
+        guard count > 0 else { return [] }
+        let found = find(onsets, frames: frames, sampleRate: sampleRate, bpm: bpm, count: count)
+        if found.count == count && found.allSatisfy({ ($0.end - $0.start) * Double(frames) >= 3.5 }) { return found }
+        var starts = [0]
+        for cut in found {
+            let start = Int((cut.start * Double(frames)).rounded())
+            if start - starts[starts.count - 1] >= 4, frames - start >= 4, starts.count < count { starts.append(start) }
+        }
+        starts.append(frames)
+        while starts.count - 1 < count {
+            var largest = 0
+            for i in 1..<(starts.count - 1) where starts[i + 1] - starts[i] > starts[largest + 1] - starts[largest] { largest = i }
+            let length = starts[largest + 1] - starts[largest]
+            if length < 8 {
+                // Very short source: evenly spaced frame boundaries guarantee four frames per pad.
+                starts = (0...count).map { $0 * frames / count }
+                break
+            }
+            starts.insert(starts[largest] + length / 2, at: largest + 1)
+        }
+        return zip(starts, starts.dropFirst()).map { ChopCut(start: Double($0.0) / Double(frames), end: Double($0.1) / Double(frames)) }
+    }
+
     /// RANDOM: `count` chops at random starts, deterministic for a seed.
     static func random(_ onsets: [ChopOnset], frames: Int, sampleRate: Double, bpm: Double, count: Int, seed: UInt64) -> [ChopCut] {
         guard frames > 1, count > 0 else { return [] }
